@@ -1,26 +1,82 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import packageJson from '../../../package.json';
+import { AppButton } from '../../components/AppButton';
 import { Card } from '../../components/Card';
 import { Screen } from '../../components/Screen';
-import { StepperRow, ToggleRow } from '../../components/SettingRow';
+import {
+  DropdownOption,
+  DropdownRow,
+  SettingRow,
+  StepperRow,
+  ToggleRow,
+} from '../../components/SettingRow';
 import { ScreenProps } from '../../navigation/types';
 import { useSettings } from '../../settings/SettingsProvider';
+import { FaceButtonLayout } from '../../themes/glyphs';
 import { useTheme } from '../../themes/ThemeProvider';
+
+type InputButtonLayout = 'xbox' | 'nintendo';
+
+const INPUT_LAYOUT_OPTIONS: DropdownOption<InputButtonLayout>[] = [
+  {
+    value: 'xbox',
+    label: 'Xbox layout',
+    description: 'A bottom · B right · X left · Y top',
+  },
+  {
+    value: 'nintendo',
+    label: 'Nintendo layout',
+    description: 'B bottom · A right · Y left · X top',
+  },
+];
+
+const SCREEN_LAYOUT_OPTIONS: DropdownOption<FaceButtonLayout>[] = [
+  {
+    value: 'theme',
+    label: 'Match theme',
+    description: "Follows your active theme's button labels",
+  },
+  {
+    value: 'xbox',
+    label: 'Xbox layout',
+    description: 'A bottom · B right · X left · Y top',
+  },
+  {
+    value: 'nintendo',
+    label: 'Nintendo layout',
+    description: 'B bottom · A right · Y left · X top',
+  },
+];
 
 const PAIRING_STEPS = [
   'Tap "Pair new device" on the home screen to make this phone visible.',
   'On the computer, add a Bluetooth device and choose this phone.',
-  'Accept the pairing request on both sides. The computer now sees a gamepad, keyboard and mouse.',
+  'Accept the pairing request on both sides. The computer now sees your controller.',
   'Next time, just tap the computer under "Paired devices".',
 ];
 
 const TROUBLESHOOTING = [
-  'Paired before installing this app? Remove the phone from the computer and pair again so it learns about the controller.',
-  'Games that only accept Xbox controllers need Steam Input or a similar remapper, because the phone appears as a generic gamepad.',
+  'In Xbox (BLE) mode, Windows natively recognizes an Xbox Wireless Controller via XInput, giving full analog support and Player 1-4 multiplayer in all PC games without third-party software.',
+  'Classic mode provides a combo Gamepad + Keyboard + Mouse, best for custom desktop keybinds, media control, or non-XInput setups.',
+  'Paired before switching modes? Unpair/remove the phone in your computer Bluetooth settings and pair again so the OS binds the new profile.',
   'Game consoles only accept their own controllers and will not connect.',
 ];
 
 export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
   const { settings, updateSettings } = useSettings();
+  const { colors, glyphs } = useTheme().theme;
+  const themeLayoutHint =
+    glyphs === 'nintendo'
+      ? 'Nintendo: B bottom · A right'
+      : glyphs === 'playstation'
+      ? 'PlayStation: ✕ bottom · ○ right'
+      : 'Xbox: A bottom · B right';
+  const screenLayoutDescription =
+    settings.faceButtonLayout === 'xbox'
+      ? 'Showing Xbox buttons (A bottom · B right)'
+      : settings.faceButtonLayout === 'nintendo'
+      ? 'Showing Nintendo buttons (B bottom · A right)'
+      : `Matches theme (currently ${themeLayoutHint})`;
 
   return (
     <Screen title="Settings" onBack={navigation.goBack}>
@@ -29,12 +85,66 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
           style={styles.column}
           contentContainerStyle={styles.content}
         >
+          <Card title="Emulation Mode">
+            <SettingRow
+              label="Device Type"
+              description={
+                settings.controllerMode === 'xbox_ble'
+                  ? 'Xbox Series X|S (BLE) · Native XInput on Windows with zero mapping'
+                  : 'Classic HID · Gamepad + Keyboard + Mouse combo'
+              }
+            >
+              <View style={styles.modeButtons}>
+                <AppButton
+                  label="Classic"
+                  variant={
+                    settings.controllerMode === 'classic'
+                      ? 'primary'
+                      : 'secondary'
+                  }
+                  onPress={() => updateSettings({ controllerMode: 'classic' })}
+                />
+                <AppButton
+                  label="Xbox (BLE)"
+                  variant={
+                    settings.controllerMode === 'xbox_ble'
+                      ? 'primary'
+                      : 'secondary'
+                  }
+                  onPress={() => updateSettings({ controllerMode: 'xbox_ble' })}
+                />
+              </View>
+            </SettingRow>
+          </Card>
+
           <Card title="Feel">
             <ToggleRow
               label="Haptic feedback"
               description="Vibrate briefly on every press"
               value={settings.haptics}
               onChange={haptics => updateSettings({ haptics })}
+            />
+            <DropdownRow
+              label="Button inputs"
+              description={
+                settings.swapPhysicalAbXy
+                  ? 'Sending Nintendo layout (B bottom · A right)'
+                  : 'Sending Xbox layout (A bottom · B right)'
+              }
+              value={settings.swapPhysicalAbXy ? 'nintendo' : 'xbox'}
+              options={INPUT_LAYOUT_OPTIONS}
+              onChange={layout =>
+                updateSettings({ swapPhysicalAbXy: layout === 'nintendo' })
+              }
+            />
+            <DropdownRow
+              label="On-screen layout"
+              description={screenLayoutDescription}
+              value={settings.faceButtonLayout}
+              options={SCREEN_LAYOUT_OPTIONS}
+              onChange={faceButtonLayout =>
+                updateSettings({ faceButtonLayout })
+              }
             />
             <StepperRow
               label="Stick deadzone"
@@ -94,6 +204,13 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
           <Card title="Good to know">
             <NumberedList items={TROUBLESHOOTING} bullet />
           </Card>
+          <Card title="About">
+            <SettingRow label="Uwais Controller" description="App version">
+              <Text style={[styles.version, { color: colors.textMuted }]}>
+                v{packageJson.version}
+              </Text>
+            </SettingRow>
+          </Card>
         </ScrollView>
       </View>
     </Screen>
@@ -148,5 +265,13 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
+  },
+  modeButtons: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  version: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

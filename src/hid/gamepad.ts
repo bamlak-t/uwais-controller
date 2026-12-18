@@ -21,6 +21,7 @@ export const GAMEPAD_BUTTON_BITS = {
   home: 12,
   l3: 13,
   r3: 14,
+  share: 15,
 } as const;
 
 export type GamepadBitButton = keyof typeof GAMEPAD_BUTTON_BITS;
@@ -79,4 +80,28 @@ export function hatFromDirections(
     return horizontal === 1 ? 3 : horizontal === -1 ? 5 : 4;
   }
   return horizontal === 1 ? 2 : horizontal === -1 ? 6 : HAT_NEUTRAL;
+}
+
+const SOUTH_MASK = 1 << GAMEPAD_BUTTON_BITS.south;
+const EAST_MASK = 1 << GAMEPAD_BUTTON_BITS.east;
+const WEST_MASK = 1 << GAMEPAD_BUTTON_BITS.west;
+const NORTH_MASK = 1 << GAMEPAD_BUTTON_BITS.north;
+const FACE_MASK = SOUTH_MASK | EAST_MASK | WEST_MASK | NORTH_MASK;
+
+/** Swaps A/B (south/east) and X/Y (west/north) bits while preserving other buttons. */
+export function swapAbXyBits(buttons: number): number {
+  let result = buttons & ~FACE_MASK;
+  if ((buttons & SOUTH_MASK) !== 0) {
+    result |= EAST_MASK;
+  }
+  if ((buttons & EAST_MASK) !== 0) {
+    result |= SOUTH_MASK;
+  }
+  if ((buttons & WEST_MASK) !== 0) {
+    result |= NORTH_MASK;
+  }
+  if ((buttons & NORTH_MASK) !== 0) {
+    result |= WEST_MASK;
+  }
+  return result;
 }

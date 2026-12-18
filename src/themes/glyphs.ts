@@ -100,14 +100,31 @@ export function gamepadButtonLabel(
   return GAMEPAD_LABELS[glyphs][button] ?? SHARED_LABELS[button] ?? '?';
 }
 
+export type FaceButtonLayout = 'theme' | 'xbox' | 'nintendo';
+
+function isFaceButton(button: GamepadButton): button is FaceButton {
+  return (
+    button === 'south' ||
+    button === 'east' ||
+    button === 'west' ||
+    button === 'north'
+  );
+}
+
 /** The text drawn on a button for whatever it is bound to. */
 export function bindingLabel(
   binding: ButtonBinding,
   glyphs: GlyphStyle,
+  faceLayout: FaceButtonLayout = 'theme',
 ): string {
   switch (binding.type) {
-    case 'gamepad':
-      return gamepadButtonLabel(binding.button, glyphs);
+    case 'gamepad': {
+      const style =
+        faceLayout !== 'theme' && isFaceButton(binding.button)
+          ? faceLayout
+          : glyphs;
+      return gamepadButtonLabel(binding.button, style);
+    }
     case 'key':
       return keyLabel(binding.usage);
     case 'mouse':
@@ -119,11 +136,13 @@ export function bindingLabel(
 export function faceButtonColor(
   binding: ButtonBinding,
   glyphs: GlyphStyle,
+  faceLayout: FaceButtonLayout = 'theme',
 ): string | undefined {
   if (binding.type !== 'gamepad') {
     return undefined;
   }
-  return (FACE_COLORS[glyphs] as Partial<Record<GamepadButton, string>>)[
+  const palette = faceLayout !== 'theme' ? faceLayout : glyphs;
+  return (FACE_COLORS[palette] as Partial<Record<GamepadButton, string>>)[
     binding.button
   ];
 }
